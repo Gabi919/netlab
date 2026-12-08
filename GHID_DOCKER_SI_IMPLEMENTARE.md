@@ -6,7 +6,7 @@ Repository: [Gabi919/netlab](https://github.com/Gabi919/netlab).
 
 Acest ghid reunește pașii discutați pentru pregătirea mediului, crearea laboratorului Docker și implementarea aplicației. Este destinat persoanei care preia dezvoltarea. Specificația completă, contractele și criteriile de acceptare se găsesc în [docs.md](docs.md).
 
-**Stadiu:** mediul Windows/WSL2/Docker a fost pregătit și verificat pe calculatorul de dezvoltare. Laboratorul NetLab și aplicația nu sunt încă implementate. Comenzile Compose pentru NetLab din acest ghid se rulează numai după crearea fișierelor infrastructurii.
+**Stadiu:** infrastructura Docker este implementată și verificată pe Windows cu Ubuntu WSL2. Ghidul de pornire este în [README.md](README.md). Validarea manifestului, API-ul, interfața și monitorizarea urmează în etapele 2–6.
 
 ## 1. Scopul și limitele primei versiuni
 
@@ -43,7 +43,7 @@ Acestea sunt versiuni observate pe calculatorul de dezvoltare, nu o cerință de
 
 Versiunea aplicației WSL, de exemplu `3.0.5.0`, și coloana `VERSION 2` a distribuției Ubuntu descriu lucruri diferite. Pentru Docker folosim distribuția în modul WSL2.
 
-Nu au fost încă demonstrate rutarea NetLab, Ping/Traceroute între dispozitivele NetLab, HTTP prin R1 sau testele T01–T10. Testul `hello-world` confirmă funcționarea Docker, nu implementarea laboratorului.
+Verificarea infrastructurii a confirmat rutarea prin R1, probele Ping și Traceroute, răspunsul HTTP `200` și recuperarea după repornire. Scenariile complete de acceptare pentru MVP rămân descrise în secțiunea 11.
 
 ## 3. Arhitectura și tech stack-ul
 
@@ -224,11 +224,11 @@ Dacă o subrețea propusă se suprapune cu o rețea existentă, se schimbă coer
 
 ## 5. Etapa 1 — construirea laboratorului Docker
 
-Pregătirea mediului este terminată pe calculatorul de dezvoltare. Următoarele șapte subetape sunt de implementat și verificat.
+Următoarele șapte subetape descriu infrastructura implementată și pașii pentru a o verifica pe alt calculator.
 
 ### 5.1. Crearea imaginilor
 
-Structura propusă simplifică implementarea printr-o imagine comună pentru clienți și router:
+Clienții și routerul folosesc aceeași imagine Docker.
 
 ```text
 netlab-app/
@@ -238,19 +238,16 @@ netlab-app/
   infrastructure/
     compose.yaml
     topology.json
+    endpoint-route.sh
     network/
       Dockerfile
-      entrypoint.sh
     server/
       Dockerfile
-      20-netlab-network.sh
       index.html
   tests/
     infrastructure.sh
   README.md
 ```
-
-Aceste fișiere de implementare sunt propuse; adăugarea ghidului nu le creează. Specificația inițială permite și directoare separate pentru client și router. Imaginea comună este varianta simplificată discutată.
 
 | Imagine | Dispozitive | Comportament |
 | --- | --- | --- |
@@ -278,7 +275,7 @@ Fragmentul este o instrucțiune Dockerfile, nu o comandă de executat în termin
 | `curl` | Testarea HTTP din PC1 |
 | `ca-certificates` | Suport pentru verificarea certificatelor HTTPS |
 
-Pentru `traceroute`, depozitul Alpine `community` al aceleiași versiuni trebuie să fie activ. Nu se amestecă pachete din ramuri Alpine diferite. Versiunile concrete ale imaginilor se aleg și se fixează la implementare; nu sunt încă validate pentru laborator.
+Pentru `traceroute`, depozitul Alpine `community` al aceleiași versiuni trebuie să fie activ. Nu se amestecă pachete din ramuri Alpine diferite. Versiunile folosite la verificare sunt `alpine:3.24.4` și `nginx:1.30.8-alpine3.24`.
 
 Dockerfile-urile copiază scripturile și le fac executabile. Scripturile shell folosesc terminatoare de linie LF. Se preferă contexte de build limitate la infrastructură; `token.txt` și alte secrete nu intră în imagini. Dacă se folosește rădăcina repository-ului drept context, se adaugă și reguli `.dockerignore` corespunzătoare.
 
@@ -286,7 +283,7 @@ Dockerfile-urile copiază scripturile și le fac executabile. Scripturile shell 
 
 ### 5.2. Scripturile de inițializare și rutele endpointurilor
 
-`network/entrypoint.sh` configurează rutele clienților înainte de a porni procesul care ține containerul activ. Rolul sau gateway-ul se furnizează prin configurația serviciului. R1 folosește aceeași imagine, fără a primi ruta implicită a unui client.
+`infrastructure/endpoint-route.sh` configurează rutele lui PC1, PC2 și SRV1 înainte de pornirea proceselor principale. Compose furnizează adresa și gateway-ul fiecărui endpoint. În modul `--router`, scriptul elimină ruta IPv4 implicită instalată de Docker.
 
 Pe PC1 și PC2, configurația urmărită este:
 
@@ -300,7 +297,7 @@ Pe SRV1:
 ip route replace default via 192.168.20.254
 ```
 
-Scriptul serverului se copiază ca fișier executabil în `/docker-entrypoint.d/20-netlab-network.sh`, folosind [inițializarea imaginii oficiale Nginx](https://github.com/nginx/docker-nginx/blob/master/entrypoint/docker-entrypoint.sh). Ruta trebuie configurată înainte de pornirea serviciului.
+Dockerfile-ul serverului copiază același script în `/docker-entrypoint.d/20-netlab-network.sh`. Nginx îl rulează înainte de pornirea serviciului. [Inițializarea imaginii oficiale Nginx](https://github.com/nginx/docker-nginx/blob/master/entrypoint/docker-entrypoint.sh)
 
 Reguli pentru scripturi:
 
@@ -327,8 +324,8 @@ SW1 și SW2 sunt rețele Docker bridge, nu containere de switch.
 
 | Element | LAN A — `192.168.10.0/24` | LAN B — `192.168.20.0/24` | Rutare |
 | --- | --- | --- | --- |
-| SW1 / `netlab_lan_a` | Gateway bridge `192.168.10.1` | — | Bridge Docker |
-| SW2 / `netlab_lan_b` | — | Gateway bridge `192.168.20.1` | Bridge Docker |
+| SW1 / `netlab_lan_a` | Rezervare IPAM `192.168.10.1` | — | Bridge Docker |
+| SW2 / `netlab_lan_b` | — | Rezervare IPAM `192.168.20.1` | Bridge Docker |
 | `pc1` | `192.168.10.10/24` | — | Implicit via `192.168.10.254` |
 | `pc2` | `192.168.10.20/24` | — | Implicit via `192.168.10.254` |
 | `r1` | `192.168.10.254/24` | `192.168.20.254/24` | Rețele direct conectate; forwarding activ |
@@ -336,21 +333,23 @@ SW1 și SW2 sunt rețele Docker bridge, nu containere de switch.
 
 Masca pentru `/24` este `255.255.255.0`.
 
-`compose.yaml` trebuie să declare:
+`compose.yaml` declară următoarea configurație.
 
 - Proiectul `netlab`, folosit consecvent și în comenzi.
 - Serviciile `pc1`, `pc2`, `r1`, `srv1`.
 - Două rețele `bridge`, cu numele `netlab_lan_a` și `netlab_lan_b`.
-- `internal: true` pentru ambele rețele.
-- IPAM cu subrețelele și gateway-urile bridge, plus IP-urile fixe ale serviciilor.
+- Pe ambele bridge-uri, `inhibit_ipv4: "true"` oprește atribuirea adresei IPv4 către bridge, iar `enable_ip_masquerade: "false"` dezactivează NAT-ul Docker. IPv6 este dezactivat pe aceste rețele.
+- IPAM cu subrețelele, adresele `.1` rezervate și IP-urile fixe ale serviciilor.
 - PC1 și PC2 conectate numai la LAN A, SRV1 numai la LAN B, R1 la ambele.
 - Fără o rețea implicită suplimentară comună care să ocolească R1.
 - Fără publicarea portului HTTP al SRV1 către gazdă.
 - Parametrii scripturilor, procesele principale și capabilitățile necesare.
 
-Gateway-ul bridge Docker `.1` este distinct de routerul laboratorului `.254`. Endpointurile trimit traficul către `.254` pentru a demonstra rutarea prin R1.
+Adresele `.1` sunt rezervate de IPAM. Endpointurile folosesc `.254` ca gateway, iar R1 are doar rutele către cele două LAN-uri. DNS-ul configurat pentru containere folosește loopback.
 
-`topology.json` va descrie cele șase noduri, cele cinci legături, rolurile, interfețele și subrețelele. În etapa 2 se validează concordanța lui cu Compose.
+Pe Docker Engine `29.10.1`, varianta inițială cu `internal: true` a permis traficul în fiecare LAN și a blocat testele dintre LAN-uri, chiar cu forwarding activ în R1. Implementarea folosește opțiunile bridge descrise mai sus pentru a păstra rutarea în laborator. [Opțiunile driverului bridge](https://docs.docker.com/engine/network/drivers/bridge/)
+
+`topology.json` descrie cele șase noduri, cele cinci legături, rolurile, interfețele și subrețelele. În etapa 2 se validează concordanța lui cu Compose.
 
 **Acceptare:** sunt create patru containere și două bridge-uri ale proiectului, cu IP-urile așteptate.
 
@@ -377,7 +376,7 @@ Comanda presupune că terminalul este în directorul `infrastructure`. Rezultatu
 
 ### 5.5. Construirea și pornirea laboratorului
 
-Aceste comenzi sunt pentru momentul în care fișierele infrastructurii există. Pe calculatorul de dezvoltare:
+Din directorul `infrastructure` se poate porni laboratorul cu următoarele comenzi.
 
 ```bash
 cd /home/gabi/netlab-app/infrastructure
@@ -446,7 +445,7 @@ docker compose -p netlab exec -T pc1 curl -i --max-time 5 http://192.168.20.10
 | Traceroute PC1 → SRV1 | R1, `192.168.10.254`, apare la primul hop |
 | HTTP PC1 → SRV1 | Status `200` și pagina demonstrativă |
 
-Aceste rezultate sunt așteptări, nu măsurători deja obținute. Dacă rutarea nu funcționează, se investighează gateway-urile endpointurilor, rutele de retur, forwarding-ul și izolarea rețelelor înainte de construirea interfeței.
+Dacă rutarea nu funcționează, se investighează gateway-urile endpointurilor, rutele de retur, forwarding-ul și izolarea rețelelor înainte de construirea interfeței.
 
 ### 5.7. Întreruperea și recuperarea
 
@@ -480,9 +479,7 @@ docker compose -p netlab ps
 
 După stabilizare se repetă testele de conectivitate. Oprirea păstrează containerele și rețelele. Resetarea viitoare a aplicației va recrea numai resursele NetLab, nu resursele altor proiecte.
 
-`tests/infrastructure.sh` va automatiza testele și va distinge eșecul așteptat cu R1 oprit de o eroare neașteptată. Scriptul va avea timpi limitați, așteptare limitată pentru inițializare și o rutină de restaurare a routerului dacă un test eșuează.
-
-**Etapa de infrastructură se încheie numai după demonstrarea rutării și recuperării.** Versiunile, comenzile și rezultatele se înregistrează în README sau într-o evidență de testare.
+Din rădăcina proiectului, `bash tests/infrastructure.sh` verifică rutele și forwarding-ul, execută probele și testează recuperarea cu timpi limitați. Scriptul încearcă să repornească serviciile oprite de test dacă o verificare eșuează. Rezultatele verificate sunt în [README.md](README.md).
 
 ## 6. Probleme frecvente la pregătire și infrastructură
 
@@ -670,7 +667,7 @@ Estimarea din specificație este de 8 ore pentru implementare și testare, după
 - Frontendul și backendul ascultă pe loopback. Backendul validează Host și originea browserului pentru operațiuni de modificare.
 - Accesul Docker rămâne în backend; socketul nu este expus prin HTTP și nu este montat în containerele laboratorului.
 - Nu se acceptă comenzi arbitrare, scanare externă sau ținte din afara manifestului.
-- Rețelele laboratorului sunt interne; nu sunt planificate conexiuni la rețeaua fizică sau internet.
+- Rețelele laboratorului folosesc bridge-uri fără adresă pe gazdă și fără NAT. R1 are rute doar către LAN-urile laboratorului.
 - Nu se folosesc `privileged: true` sau volume cu date personale în laborator.
 - Start/stop/reset vizează proiectul Compose `netlab` și resursele sale etichetate; nu se folosesc ștergeri globale precum `docker system prune`.
 - Nu se folosesc rezultate fictive pentru a înlocui măsurătorile reale.
@@ -685,7 +682,7 @@ MVP-ul este pentru utilizare locală pe un calculator de încredere. Autentifica
 1. Citește [docs.md](docs.md) și acest ghid.
 2. Pregătește Windows, WSL2, Ubuntu și integrarea Docker; rulează verificările din secțiunea 4.
 3. Verifică subrețelele Docker, Windows și VPN ale propriului calculator.
-4. Implementează cele șapte subetape Docker din secțiunea 5.
+4. Pornește infrastructura Docker din secțiunea 5 și rulează `bash tests/infrastructure.sh`.
 5. Demonstrează dependența comunicației de R1 și recuperarea la repornire.
 6. Implementează validarea manifestului, API-ul, interfața și monitorizarea, în această ordine.
 7. Rulează T01–T10 și consemnează rezultatele reale, versiunile și abaterile.

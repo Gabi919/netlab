@@ -1,0 +1,84 @@
+name: netlab
+
+x-network-device: &network-device
+  image: netlab-network:local
+  pull_policy: never
+  init: true
+  cap_drop: [ALL]
+  dns: [127.0.0.1]
+  entrypoint: ["/usr/local/bin/netlab-route"]
+  command: ["tail", "-f", "/dev/null"]
+
+x-client: &client
+  <<: *network-device
+  cap_add: [NET_ADMIN, NET_RAW]
+
+services:
+  pc1:
+    <<: *client
+    environment:
+      NETLAB_ADDRESS: &pc1-ip 192.168.10.10
+      NETLAB_GATEWAY: &lan-a-router 192.168.10.254
+    networks:
+      lan_a:
+        ipv4_address: *pc1-ip
+
+  pc2:
+    <<: *client
+    environment:
+      NETLAB_ADDRESS: &pc2-ip 192.168.10.20
+      NETLAB_GATEWAY: *lan-a-router
+    networks:
+      lan_a:
+        ipv4_address: *pc2-ip
+
+  r1:
+    <<: *network-device
+    build:
+      context: .
+      dockerfile: network/Dockerfile
+    cap_add: [NET_ADMIN, NET_RAW]
+    command: ["--router", "tail", "-f", "/dev/null"]
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    networks:
+      lan_a:
+        ipv4_address: *lan-a-router
+      lan_b:
+        ipv4_address: &lan-b-router 192.168.20.254
+
+  srv1:
+    image: netlab-server:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    cap_add: [NET_ADMIN]
+    dns: [127.0.0.1]
+    environment:
+      NETLAB_ADDRESS: &srv1-ip 192.168.20.10
+      NETLAB_GATEWAY: *lan-b-router
+    networks:
+      lan_b:
+        ipv4_address: *srv1-ip
+
+networks:
+  lan_a:
+    driver: bridge
+    enable_ipv6: false
+    # Keep each bridge at layer 2 so R1 handles all inter-subnet routing.
+    driver_opts: &isolated-bridge
+      com.docker.network.bridge.inhibit_ipv4: "true"
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: 192.168.10.0/24
+          gateway: 192.168.10.1
+  lan_b:
+    driver: bridge
+    enable_ipv6: false
+    driver_opts: *isolated-bridge
+    ipam:
+      config:
+        - subnet: 192.168.20.0/24
+          gateway: 192.168.20.1

@@ -1,0 +1,61 @@
+# NetLab
+
+Laborator local de rutare pentru Windows, Ubuntu WSL2 și Docker Desktop. Infrastructura pornește patru containere Linux și două rețele Docker pentru laborator.
+
+```text
+PC1 ──┐
+      SW1 / LAN A ── R1 ── SW2 / LAN B ── SRV1
+PC2 ──┘
+```
+
+| Serviciu | Adresă IPv4 | Rută implicită |
+| --- | --- | --- |
+| `pc1` | `192.168.10.10/24` | `192.168.10.254` |
+| `pc2` | `192.168.10.20/24` | `192.168.10.254` |
+| `r1` | `192.168.10.254/24`, `192.168.20.254/24` | Două rețele direct conectate |
+| `srv1` | `192.168.20.10/24` | `192.168.20.254` |
+
+SW1 și SW2 sunt rețelele bridge Docker `netlab_lan_a` și `netlab_lan_b`. SRV1 ascultă pe portul `80` în LAN B.
+
+Docker Engine 29.10.1 a blocat testele dintre LAN-uri cu `internal: true`. NetLab folosește bridge-uri fără adresă IP pe gazdă și fără NAT. R1 are rute doar către cele două LAN-uri. Portul HTTP rămâne în LAN B. [Opțiunile driverului bridge](https://docs.docker.com/engine/network/drivers/bridge/)
+
+## Pornire din Ubuntu WSL2
+
+Pornește Docker Desktop cu integrarea Ubuntu activată. Rulează comenzile din rădăcina repository-ului.
+
+```bash
+docker compose -f infrastructure/compose.yaml config --quiet
+docker compose -f infrastructure/compose.yaml build
+docker compose -f infrastructure/compose.yaml up -d
+docker compose -f infrastructure/compose.yaml ps
+```
+
+Docker descarcă imaginile oficiale de bază și pachetele Alpine la build. Verifică disponibilitatea subrețelelor `192.168.10.0/24` și `192.168.20.0/24` dacă folosești un VPN sau ai alte rețele Docker.
+
+## Testare
+
+```bash
+bash tests/infrastructure.sh
+```
+
+Testul verifică rutele și forwarding-ul IPv4, apoi execută Ping, Traceroute și HTTP din PC1. Oprește R1 pentru a verifica dacă serverul devine inaccesibil și PC2 rămâne accesibil. Repune serviciile în funcțiune și verifică rutele și după repornirea întregului laborator. Rulează testul când o întrerupere a laboratorului este acceptabilă.
+
+Pe Docker Engine `29.10.1` cu Compose `v5.8.1`, am verificat 4/4 răspunsuri Ping către PC2 și SRV1, traseul `192.168.10.254 → 192.168.20.10` și HTTP `200`. Cu R1 oprit, ping-ul către SRV1 a înregistrat 100% pierderi, iar ping-ul către PC2 a primit 4/4 răspunsuri. Conectivitatea a revenit după pornirea R1 și după repornirea întregului laborator.
+
+Pagina și logurile se pot consulta din terminal.
+
+```bash
+docker compose -f infrastructure/compose.yaml exec -T pc1 curl --noproxy '*' -fsS --max-time 5 http://192.168.20.10/
+docker compose -f infrastructure/compose.yaml logs --tail=100
+```
+
+## Oprire și reluare
+
+```bash
+docker compose -f infrastructure/compose.yaml stop
+docker compose -f infrastructure/compose.yaml start
+```
+
+`stop` păstrează containerele și rețelele. `docker compose -f infrastructure/compose.yaml down` elimină containerele și rețelele NetLab.
+
+Manifestul topologiei este în [infrastructure/topology.json](infrastructure/topology.json). Configurarea Docker Desktop și planul etapelor următoare sunt în [ghidul de implementare](GHID_DOCKER_SI_IMPLEMENTARE.md). Criteriile de acceptare pentru MVP sunt în [specificația NetLab](docs.md).

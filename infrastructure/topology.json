@@ -1,0 +1,62 @@
+{
+  "nodes": [
+    {
+      "id": "pc1",
+      "type": "client",
+      "label": "PC1",
+      "interfaces": [
+        {"network": "lan_a", "address": "192.168.10.10/24", "gateway": "192.168.10.254"}
+      ]
+    },
+    {
+      "id": "pc2",
+      "type": "client",
+      "label": "PC2",
+      "interfaces": [
+        {"network": "lan_a", "address": "192.168.10.20/24", "gateway": "192.168.10.254"}
+      ]
+    },
+    {
+      "id": "sw1",
+      "type": "switch",
+      "label": "SW1",
+      "network": "lan_a",
+      "interfaces": []
+    },
+    {
+      "id": "r1",
+      "type": "router",
+      "label": "R1",
+      "interfaces": [
+        {"network": "lan_a", "address": "192.168.10.254/24"},
+        {"network": "lan_b", "address": "192.168.20.254/24"}
+      ]
+    },
+    {
+      "id": "sw2",
+      "type": "switch",
+      "label": "SW2",
+      "network": "lan_b",
+      "interfaces": []
+    },
+    {
+      "id": "srv1",
+      "type": "server",
+      "label": "SRV1",
+      "interfaces": [
+        {"network": "lan_b", "address": "192.168.20.10/24", "gateway": "192.168.20.254"}
+      ]
+    }
+  ],
+  "links": [
+    {"id": "pc1-sw1", "source": "pc1", "target": "sw1"},
+    {"id": "pc2-sw1", "source": "pc2", "target": "sw1"},
+    {"id": "sw1-r1", "source": "sw1", "target": "r1"},
+    {"id": "r1-sw2", "source": "r1", "target": "sw2"},
+    {"id": "sw2-srv1", "source": "sw2", "target": "srv1"}
+  ],
+  "subnets": [
+    {"id": "lan_a", "cidr": "192.168.10.0/24", "docker_network": "netlab_lan_a", "ipam_gateway": "192.168.10.1"},
+    {"id": "lan_b", "cidr": "192.168.20.0/24", "docker_network": "netlab_lan_b", "ipam_gateway": "192.168.20.1"}
+  ]
+}

@@ -1,0 +1,7 @@
+*
+!endpoint-route.sh
+!network/
+!network/Dockerfile
+!server/
+!server/Dockerfile
+!server/index.html
