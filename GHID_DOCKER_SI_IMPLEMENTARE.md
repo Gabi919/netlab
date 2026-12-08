@@ -6,7 +6,7 @@ Repository: [Gabi919/netlab](https://github.com/Gabi919/netlab).
 
 Acest ghid reunește pașii discutați pentru pregătirea mediului, crearea laboratorului Docker și implementarea aplicației. Este destinat persoanei care preia dezvoltarea. Specificația completă, contractele și criteriile de acceptare se găsesc în [docs.md](docs.md).
 
-**Stadiu:** infrastructura Docker este implementată și verificată pe Windows cu Ubuntu WSL2. Ghidul de pornire este în [README.md](README.md). Validarea manifestului, API-ul, interfața și monitorizarea urmează în etapele 2–6.
+**Stadiu:** infrastructura Docker este implementată și verificată pe Windows cu Ubuntu WSL2. Ghidul de pornire este în [README.md](README.md). Validarea configurației este disponibilă în terminal. API-ul, interfața și monitorizarea urmează în etapele 3–6.
 
 ## 1. Scopul și limitele primei versiuni
 
@@ -376,20 +376,17 @@ Comanda presupune că terminalul este în directorul `infrastructure`. Rezultatu
 
 ### 5.5. Construirea și pornirea laboratorului
 
-Din directorul `infrastructure` se poate porni laboratorul cu următoarele comenzi.
+Din rădăcina repository-ului, după instalarea dependențelor Python din README, se poate porni laboratorul cu următoarele comenzi.
 
 ```bash
-cd /home/gabi/netlab-app/infrastructure
-
-docker compose -p netlab config
-docker compose -p netlab build
-docker compose -p netlab up -d
+.venv/bin/python -m backend.configure start --build
+cd infrastructure
 docker compose -p netlab ps
 ```
 
 Pe alt calculator se adaptează doar calea repository-ului. Toate comenzile Compose din continuare se execută din acest director.
 
-`config` verifică structura și rezolvarea configurației Compose; nu înlocuiește validatorul NetLab pentru IP-uri duplicate sau neconcordanțe cu manifestul. `build` pregătește imaginile, iar `up -d` creează și pornește laboratorul în fundal. Disponibilitatea serviciilor se verifică după pornire, nu se deduce doar din existența containerelor.
+`start` validează manifestul și îl compară cu configurația rezolvată prin `docker compose config`. Apoi pornește laboratorul în fundal. Opțiunea `--build` construiește în prealabil imaginile.
 
 Investigarea erorilor:
 
@@ -499,7 +496,7 @@ Din rădăcina proiectului, `bash tests/infrastructure.sh` verifică rutele și 
 
 **Stack:** Python, Pydantic, JSON și modulul standard `ipaddress`.
 
-Se implementează încărcarea `infrastructure/topology.json` și modelele pentru noduri, interfețe, legături și subrețele.
+Modulul `backend/modules/topology.py` încarcă `infrastructure/topology.json` și validează nodurile, interfețele, legăturile și subrețelele. Modulul `backend/modules/configuration.py` compară manifestul cu Compose și citește configurația IPv4 din containere.
 
 Validările includ:
 
@@ -511,7 +508,7 @@ Validările includ:
 - Concordanță între manifest, serviciile Compose, IPAM și IP-urile serviciilor.
 - Compararea configurației așteptate cu configurația observată în containere.
 
-Erorile sunt explicite și resping configurația înainte de crearea resurselor. Modulul `ipaddress` este inclus în Python; nu se instalează separat prin pip.
+`python -m backend.configure validate` verifică manifestul și Compose. `python -m backend.configure start` aplică verificările înainte de crearea sau pornirea containerelor. `python -m backend.configure inspect` compară adresele, prefixele, rutele și forwarding-ul IPv4 cu ceea ce rulează în Docker. Comenzile și instalarea dependențelor sunt descrise în [README.md](README.md).
 
 **Acceptare:** manifestul valid este acceptat, iar cazurile cu IP duplicat sau adresă în afara subrețelei sunt respinse; configurația se reface la repornire.
 
@@ -684,7 +681,7 @@ MVP-ul este pentru utilizare locală pe un calculator de încredere. Autentifica
 3. Verifică subrețelele Docker, Windows și VPN ale propriului calculator.
 4. Pornește infrastructura Docker din secțiunea 5 și rulează `bash tests/infrastructure.sh`.
 5. Demonstrează dependența comunicației de R1 și recuperarea la repornire.
-6. Implementează validarea manifestului, API-ul, interfața și monitorizarea, în această ordine.
+6. Verifică manifestul și configurația din containere. Continuă cu API-ul, interfața și monitorizarea, în această ordine.
 7. Rulează T01–T10 și consemnează rezultatele reale, versiunile și abaterile.
 
 ## 14. Referințe

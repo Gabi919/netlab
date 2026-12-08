@@ -21,20 +21,32 @@ Docker Engine 29.10.1 a blocat testele dintre LAN-uri cu `internal: true`. NetLa
 
 ## Pornire din Ubuntu WSL2
 
-Pornește Docker Desktop cu integrarea Ubuntu activată. Rulează comenzile din rădăcina repository-ului.
+Pornește Docker Desktop cu integrarea Ubuntu activată. Ai nevoie de Python 3.11 sau mai nou și de modulul `venv`. Rulează comenzile din rădăcina repository-ului.
 
 ```bash
-docker compose -f infrastructure/compose.yaml config --quiet
-docker compose -f infrastructure/compose.yaml build
-docker compose -f infrastructure/compose.yaml up -d
+python3 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements.txt
+.venv/bin/python -m backend.configure start --build
 docker compose -f infrastructure/compose.yaml ps
 ```
 
+Comanda `start` verifică mai întâi manifestul și configurația Compose. La prima pornire, `--build` construiește imaginile din Dockerfile-uri. Pentru imaginile deja construite, rulează `.venv/bin/python -m backend.configure start`.
+
 Docker descarcă imaginile oficiale de bază și pachetele Alpine la build. Verifică disponibilitatea subrețelelor `192.168.10.0/24` și `192.168.20.0/24` dacă folosești un VPN sau ai alte rețele Docker.
+
+## Validarea configurației
+
+```bash
+.venv/bin/python -m backend.configure validate
+.venv/bin/python -m backend.configure inspect
+```
+
+`validate` compară manifestul cu Compose înainte de pornire. `inspect` citește configurația IPv4 din containerele pornite și afișează un raport JSON cu adresele, prefixele, rutele și diferențele. Codul de ieșire este 1 la erori sau diferențe. De exemplu, poți verifica un manifest de probă cu `.venv/bin/python -m backend.configure --manifest cale.json validate`.
 
 ## Testare
 
 ```bash
+.venv/bin/python -m unittest discover -s tests
 bash tests/infrastructure.sh
 ```
 
@@ -53,7 +65,7 @@ docker compose -f infrastructure/compose.yaml logs --tail=100
 
 ```bash
 docker compose -f infrastructure/compose.yaml stop
-docker compose -f infrastructure/compose.yaml start
+.venv/bin/python -m backend.configure start
 ```
 
 `stop` păstrează containerele și rețelele. `docker compose -f infrastructure/compose.yaml down` elimină containerele și rețelele NetLab.
