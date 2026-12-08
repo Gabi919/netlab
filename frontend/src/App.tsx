@@ -28,8 +28,11 @@ export default function App() {
       await api.health();
       setHealth("ok");
     } catch (e) {
-      setHealth((e as ApiError).status === 503 ? "docker" : "backend");
+      const dockerDown = (e as ApiError).status === 503;
+      setHealth(dockerDown ? "docker" : "backend");
       setDevices({});
+      // Topologia vine din manifest: rămâne vizibilă și cu Docker oprit, cu stările „necunoscut”.
+      if (dockerDown) api.topology().then(setTopology).catch(() => undefined);
       return;
     }
     try {

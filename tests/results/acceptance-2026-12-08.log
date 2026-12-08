@@ -1,0 +1,79 @@
+== T01
+  OK    API /topology: 6 noduri (așteptat 6)
+  OK    API /topology: 5 legături (așteptat 5)
+  OK    Docker: containere pornite ['pc1', 'pc2', 'r1', 'srv1']
+  OK    Docker: bridge-uri ['netlab_lan_a', 'netlab_lan_b']
+  OK    bridge-urile corespund subrețelelor din manifest
+  OK    containerele corespund nodurilor non-switch din manifest
+== T02
+  OK    pc1: ['192.168.10.10/24'], rute ['default→192.168.10.254', '192.168.10.0/24→eth0'], fără diferențe față de manifest
+  OK    pc2: ['192.168.10.20/24'], rute ['default→192.168.10.254', '192.168.10.0/24→eth0'], fără diferențe față de manifest
+  OK    r1: ['192.168.10.254/24', '192.168.20.254/24'], rute ['192.168.10.0/24→eth1', '192.168.20.0/24→eth0'], fără diferențe față de manifest
+  OK    srv1: ['192.168.20.10/24'], rute ['default→192.168.20.254', '192.168.20.0/24→eth0'], fără diferențe față de manifest
+  OK    sw1: IPAM [{'Subnet': '192.168.10.0/24', 'Gateway': '192.168.10.1'}] corespunde manifestului
+  OK    sw2: IPAM [{'Subnet': '192.168.20.0/24', 'Gateway': '192.168.20.1'}] corespunde manifestului
+  OK    manifest cu IP duplicat (PC2 = 192.168.10.10) respins:   topologie: IP duplicat 192.168.10.10 la pc1 și pc2.
+  OK    manifest cu IP în afara subrețelei (PC2 = 192.168.99.20) respins:   topologie: pc2: adresa sau prefixul 192.168.99.20/24 nu corespunde subrețelei 192.168.10.0/24.
+  OK    niciun container creat sau recreat după manifestele invalide
+== T03
+  OK    Ping PC1 → PC2: 4/4, pierderi 0.0%, RTT mediu 0.116 ms
+  OK    Ping PC1 → SRV1: 4/4, pierderi 0.0%, RTT mediu 0.186 ms
+  OK    Traceroute PC1 → SRV1: 192.168.10.254 → 192.168.20.10
+== T04
+  OK    R1 oprit prin API
+  OK    R1 oprit: PC1 → SRV1 0/4 (așteptat eșec)
+  OK    R1 oprit: PC1 → PC2 4/4
+  OK    R1 pornit: PC1 → SRV1 4/4, fără configurare manuală
+  OK    ruta implicită a PC1 rămâne prin R1
+== T05
+  OK    curl PC1 → http://192.168.20.10:80: HTTP 200
+== T06
+  OK    R1 după trafic: RX 4037 → 6683 B, TX 2461 → 5107 B
+  OK    pc1: prima probă din istoric fără rată (sau istoric plin, 60 eșantioane)
+  OK    pc2: prima probă din istoric fără rată (sau istoric plin, 60 eșantioane)
+  OK    r1: prima probă din istoric fără rată (sau istoric plin, 60 eșantioane)
+  OK    srv1: prima probă din istoric fără rată (sau istoric plin, 60 eșantioane)
+  OK    nicio rată negativă în 86 eșantioane
+  OK    rate = diferență / interval în 188 perechi verificate; contoare resetate tratate ca rată lipsă: 14 cazuri
+== T07
+  OK    oprire SRV1: starea /devices actualizată în 0.1 s (≤ 10 s)
+  OK    alertă UNREACHABLE pentru SRV1 după 10.2 s (≤ 15 s)
+  OK    alertă CONTAINER_STOPPED pentru SRV1 deschisă
+  OK    SRV1 reachability=unreachable, container_state=exited
+  OK    alerta UNREACHABLE închisă după prima probă reușită (3.9 s)
+  OK    alerta CONTAINER_STOPPED închisă după pornire
+  OK    nicio alertă activă după recuperare (0)
+  OK    PC1 oprit: accesibilitatea probelor dependente {'pc2': 'unknown', 'r1': 'unknown', 'srv1': 'unknown'}
+  OK    PC1 oprit nu deschide alerte false de inaccesibilitate
+== T08
+  OK    ID necunoscut /devices/necunoscut/config: HTTP 404 DEVICE_NOT_FOUND (așteptat 404)
+  OK    ID necunoscut POST /devices/necunoscut/start: HTTP 404 DEVICE_NOT_FOUND (așteptat 404)
+  OK    IP extern 8.8.8.8: HTTP 422 INVALID_TARGET_IP (așteptat 422, 0.0 s)
+  OK    count=100: HTTP 422 INVALID_REQUEST (așteptat 422)
+  OK    max_hops=30: HTTP 422 INVALID_REQUEST (așteptat 422)
+  OK    acțiune pe bridge (țintă SW1): HTTP 422 BRIDGE_ACTION (așteptat 422)
+  OK    câmp suplimentar (comandă arbitrară): HTTP 422 INVALID_REQUEST (așteptat 422)
+  OK    sursă oprită (PC2): HTTP 409 SOURCE_NOT_RUNNING (așteptat 409, 0.0 s)
+  OK    Ping 4 probe limitat în timp: 3.2 s (limită 8 s + overhead)
+  OK    Traceroute cu R1 oprit limitat în timp: 1.2 s (limită 12 s), reached=False
+== T09
+  OK    POST /lab/reset: HTTP 200 {'action': 'reset', 'status': 'running'}
+  OK    containerele NetLab au fost recreate
+  OK    toate containerele NetLab rulează după resetare
+  OK    containerul din alt proiect (alt-proiect) a rămas neatins și pornit
+  OK    istoricul temporar golit la resetare (0 eșantioane după resetare)
+  OK    conectivitatea PC1 → SRV1 revine după resetare
+  OK    3 cicluri stop/start: stările API și Docker coerente la fiecare pas
+  OK    stop/start repetat pe R1 (inclusiv comenzi duplicate) rămâne coerent
+  OK    conectivitatea finală PC1 → SRV1 4/4
+
+Rezumat
+  T01: TRECUT (6/6)
+  T02: TRECUT (9/9)
+  T03: TRECUT (3/3)
+  T04: TRECUT (5/5)
+  T05: TRECUT (1/1)
+  T06: TRECUT (7/7)
+  T07: TRECUT (9/9)
+  T08: TRECUT (10/10)
+  T09: TRECUT (9/9)

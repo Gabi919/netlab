@@ -1,0 +1,256 @@
+{
+  "T01": [
+    {
+      "ok": true,
+      "message": "API /topology: 6 noduri (așteptat 6)"
+    },
+    {
+      "ok": true,
+      "message": "API /topology: 5 legături (așteptat 5)"
+    },
+    {
+      "ok": true,
+      "message": "Docker: containere pornite ['pc1', 'pc2', 'r1', 'srv1']"
+    },
+    {
+      "ok": true,
+      "message": "Docker: bridge-uri ['netlab_lan_a', 'netlab_lan_b']"
+    },
+    {
+      "ok": true,
+      "message": "bridge-urile corespund subrețelelor din manifest"
+    },
+    {
+      "ok": true,
+      "message": "containerele corespund nodurilor non-switch din manifest"
+    }
+  ],
+  "T02": [
+    {
+      "ok": true,
+      "message": "pc1: ['192.168.10.10/24'], rute ['default→192.168.10.254', '192.168.10.0/24→eth0'], fără diferențe față de manifest"
+    },
+    {
+      "ok": true,
+      "message": "pc2: ['192.168.10.20/24'], rute ['default→192.168.10.254', '192.168.10.0/24→eth0'], fără diferențe față de manifest"
+    },
+    {
+      "ok": true,
+      "message": "r1: ['192.168.10.254/24', '192.168.20.254/24'], rute ['192.168.10.0/24→eth1', '192.168.20.0/24→eth0'], fără diferențe față de manifest"
+    },
+    {
+      "ok": true,
+      "message": "srv1: ['192.168.20.10/24'], rute ['default→192.168.20.254', '192.168.20.0/24→eth0'], fără diferențe față de manifest"
+    },
+    {
+      "ok": true,
+      "message": "sw1: IPAM [{'Subnet': '192.168.10.0/24', 'Gateway': '192.168.10.1'}] corespunde manifestului"
+    },
+    {
+      "ok": true,
+      "message": "sw2: IPAM [{'Subnet': '192.168.20.0/24', 'Gateway': '192.168.20.1'}] corespunde manifestului"
+    },
+    {
+      "ok": true,
+      "message": "manifest cu IP duplicat (PC2 = 192.168.10.10) respins:   topologie: IP duplicat 192.168.10.10 la pc1 și pc2."
+    },
+    {
+      "ok": true,
+      "message": "manifest cu IP în afara subrețelei (PC2 = 192.168.99.20) respins:   topologie: pc2: adresa sau prefixul 192.168.99.20/24 nu corespunde subrețelei 192.168.10.0/24."
+    },
+    {
+      "ok": true,
+      "message": "niciun container creat sau recreat după manifestele invalide"
+    }
+  ],
+  "T03": [
+    {
+      "ok": true,
+      "message": "Ping PC1 → PC2: 4/4, pierderi 0.0%, RTT mediu 0.116 ms"
+    },
+    {
+      "ok": true,
+      "message": "Ping PC1 → SRV1: 4/4, pierderi 0.0%, RTT mediu 0.186 ms"
+    },
+    {
+      "ok": true,
+      "message": "Traceroute PC1 → SRV1: 192.168.10.254 → 192.168.20.10"
+    }
+  ],
+  "T04": [
+    {
+      "ok": true,
+      "message": "R1 oprit prin API"
+    },
+    {
+      "ok": true,
+      "message": "R1 oprit: PC1 → SRV1 0/4 (așteptat eșec)"
+    },
+    {
+      "ok": true,
+      "message": "R1 oprit: PC1 → PC2 4/4"
+    },
+    {
+      "ok": true,
+      "message": "R1 pornit: PC1 → SRV1 4/4, fără configurare manuală"
+    },
+    {
+      "ok": true,
+      "message": "ruta implicită a PC1 rămâne prin R1"
+    }
+  ],
+  "T05": [
+    {
+      "ok": true,
+      "message": "curl PC1 → http://192.168.20.10:80: HTTP 200"
+    }
+  ],
+  "T06": [
+    {
+      "ok": true,
+      "message": "R1 după trafic: RX 4037 → 6683 B, TX 2461 → 5107 B"
+    },
+    {
+      "ok": true,
+      "message": "pc1: prima probă din istoric fără rată (sau istoric plin, 60 eșantioane)"
+    },
+    {
+      "ok": true,
+      "message": "pc2: prima probă din istoric fără rată (sau istoric plin, 60 eșantioane)"
+    },
+    {
+      "ok": true,
+      "message": "r1: prima probă din istoric fără rată (sau istoric plin, 60 eșantioane)"
+    },
+    {
+      "ok": true,
+      "message": "srv1: prima probă din istoric fără rată (sau istoric plin, 60 eșantioane)"
+    },
+    {
+      "ok": true,
+      "message": "nicio rată negativă în 86 eșantioane"
+    },
+    {
+      "ok": true,
+      "message": "rate = diferență / interval în 188 perechi verificate; contoare resetate tratate ca rată lipsă: 14 cazuri"
+    }
+  ],
+  "T07": [
+    {
+      "ok": true,
+      "message": "oprire SRV1: starea /devices actualizată în 0.1 s (≤ 10 s)"
+    },
+    {
+      "ok": true,
+      "message": "alertă UNREACHABLE pentru SRV1 după 10.2 s (≤ 15 s)"
+    },
+    {
+      "ok": true,
+      "message": "alertă CONTAINER_STOPPED pentru SRV1 deschisă"
+    },
+    {
+      "ok": true,
+      "message": "SRV1 reachability=unreachable, container_state=exited"
+    },
+    {
+      "ok": true,
+      "message": "alerta UNREACHABLE închisă după prima probă reușită (3.9 s)"
+    },
+    {
+      "ok": true,
+      "message": "alerta CONTAINER_STOPPED închisă după pornire"
+    },
+    {
+      "ok": true,
+      "message": "nicio alertă activă după recuperare (0)"
+    },
+    {
+      "ok": true,
+      "message": "PC1 oprit: accesibilitatea probelor dependente {'pc2': 'unknown', 'r1': 'unknown', 'srv1': 'unknown'}"
+    },
+    {
+      "ok": true,
+      "message": "PC1 oprit nu deschide alerte false de inaccesibilitate"
+    }
+  ],
+  "T08": [
+    {
+      "ok": true,
+      "message": "ID necunoscut /devices/necunoscut/config: HTTP 404 DEVICE_NOT_FOUND (așteptat 404)"
+    },
+    {
+      "ok": true,
+      "message": "ID necunoscut POST /devices/necunoscut/start: HTTP 404 DEVICE_NOT_FOUND (așteptat 404)"
+    },
+    {
+      "ok": true,
+      "message": "IP extern 8.8.8.8: HTTP 422 INVALID_TARGET_IP (așteptat 422, 0.0 s)"
+    },
+    {
+      "ok": true,
+      "message": "count=100: HTTP 422 INVALID_REQUEST (așteptat 422)"
+    },
+    {
+      "ok": true,
+      "message": "max_hops=30: HTTP 422 INVALID_REQUEST (așteptat 422)"
+    },
+    {
+      "ok": true,
+      "message": "acțiune pe bridge (țintă SW1): HTTP 422 BRIDGE_ACTION (așteptat 422)"
+    },
+    {
+      "ok": true,
+      "message": "câmp suplimentar (comandă arbitrară): HTTP 422 INVALID_REQUEST (așteptat 422)"
+    },
+    {
+      "ok": true,
+      "message": "sursă oprită (PC2): HTTP 409 SOURCE_NOT_RUNNING (așteptat 409, 0.0 s)"
+    },
+    {
+      "ok": true,
+      "message": "Ping 4 probe limitat în timp: 3.2 s (limită 8 s + overhead)"
+    },
+    {
+      "ok": true,
+      "message": "Traceroute cu R1 oprit limitat în timp: 1.2 s (limită 12 s), reached=False"
+    }
+  ],
+  "T09": [
+    {
+      "ok": true,
+      "message": "POST /lab/reset: HTTP 200 {'action': 'reset', 'status': 'running'}"
+    },
+    {
+      "ok": true,
+      "message": "containerele NetLab au fost recreate"
+    },
+    {
+      "ok": true,
+      "message": "toate containerele NetLab rulează după resetare"
+    },
+    {
+      "ok": true,
+      "message": "containerul din alt proiect (alt-proiect) a rămas neatins și pornit"
+    },
+    {
+      "ok": true,
+      "message": "istoricul temporar golit la resetare (0 eșantioane după resetare)"
+    },
+    {
+      "ok": true,
+      "message": "conectivitatea PC1 → SRV1 revine după resetare"
+    },
+    {
+      "ok": true,
+      "message": "3 cicluri stop/start: stările API și Docker coerente la fiecare pas"
+    },
+    {
+      "ok": true,
+      "message": "stop/start repetat pe R1 (inclusiv comenzi duplicate) rămâne coerent"
+    },
+    {
+      "ok": true,
+      "message": "conectivitatea finală PC1 → SRV1 4/4"
+    }
+  ]
+}

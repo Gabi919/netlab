@@ -77,7 +77,7 @@ curl --fail http://127.0.0.1:8000/api/v1/alerts
 - `/devices` afișează separat starea containerului și accesibilitatea. PC1 testează PC2, interfața R1 din LAN A și SRV1. Cu PC1 oprit, accesibilitatea lor devine `unknown`.
 - Când Docker nu răspunde, `available` devine `false`. Istoricul rămâne disponibil pentru afișare, iar valorile curente se marchează ca indisponibile. Repornirea backendului și resetarea laboratorului golesc istoricul.
 
-Graficele Chart.js și afișarea alertelor se adaugă în interfața React.
+Interfața React afișează graficele Chart.js și alertele (secțiunea „Interfața web”).
 
 ## Interfața web
 
@@ -109,7 +109,10 @@ Pagina unică conține:
 .venv/bin/python -m pip install -r backend/requirements-dev.txt
 .venv/bin/python -m unittest discover -s tests
 bash tests/infrastructure.sh
+.venv/bin/python tests/acceptance.py
 ```
+
+`tests/acceptance.py` rulează T01–T09 pe API-ul și laboratorul pornite (oprește/pornește containere și resetează laboratorul). Rezultatele T01–T10 din 8 decembrie 2026 sunt în [tests/EVIDENTA_TESTE.md](tests/EVIDENTA_TESTE.md): toate trecute.
 
 Testul verifică rutele și forwarding-ul IPv4, apoi execută Ping, Traceroute și HTTP din PC1. Oprește R1 pentru a verifica dacă serverul devine inaccesibil și PC2 rămâne accesibil. Repune serviciile în funcțiune și verifică rutele și după repornirea întregului laborator. Rulează testul când o întrerupere a laboratorului este acceptabilă.
 
