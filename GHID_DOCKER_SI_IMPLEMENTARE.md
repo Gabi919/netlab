@@ -6,7 +6,7 @@ Repository: [Gabi919/netlab](https://github.com/Gabi919/netlab).
 
 Acest ghid reunește pașii discutați pentru pregătirea mediului, crearea laboratorului Docker și implementarea aplicației. Este destinat persoanei care preia dezvoltarea. Specificația completă, contractele și criteriile de acceptare se găsesc în [docs.md](docs.md).
 
-**Stadiu:** infrastructura Docker este implementată și verificată pe Windows cu Ubuntu WSL2. Ghidul de pornire este în [README.md](README.md). Validarea configurației este disponibilă în terminal, iar API-ul local oferă control și diagnosticare. Interfața și monitorizarea urmează în etapele 4–6.
+**Stadiu:** infrastructura Docker este implementată și verificată pe Windows cu Ubuntu WSL2. Ghidul de pornire este în [README.md](README.md). Validarea configurației este disponibilă în terminal, iar API-ul local oferă control, diagnosticare, metrici și alerte. Interfața React și integrarea completă rămân de implementat.
 
 ## 1. Scopul și limitele primei versiuni
 
@@ -516,7 +516,7 @@ Validările includ:
 
 **Stack:** Python, FastAPI, Uvicorn, Pydantic și Docker SDK pentru Python. Versiunile sunt în `backend/requirements.txt`. Testele API folosesc `unittest` și HTTPX din `backend/requirements-dev.txt`.
 
-Pornirea pe `127.0.0.1:8000` și exemplele de utilizare sunt în [README.md](README.md). Starea de accesibilitate se actualizează după probele Ping manuale și revine la `unknown` după acțiunile de control. Colectarea periodică este planificată în etapa 5.
+Pornirea pe `127.0.0.1:8000` și exemplele de utilizare sunt în [README.md](README.md). Starea de accesibilitate pentru PC2, R1 și SRV1 se actualizează prin colectorul din etapa 5.
 
 Structura propusă:
 
@@ -554,8 +554,8 @@ Responsabilități:
 | POST | `/api/v1/devices/{id}/stop` | Oprirea dispozitivului |
 | POST | `/api/v1/diagnostics/ping` | Ping real din containerul sursă |
 | POST | `/api/v1/diagnostics/traceroute` | Traceroute real din containerul sursă |
-| GET | `/api/v1/monitoring` | Eșantioane de monitorizare, planificate pentru etapa 5 |
-| GET | `/api/v1/alerts` | Alerte și evenimente recente, planificate pentru etapa 5 |
+| GET | `/api/v1/monitoring` | Contoare și rate RX/TX pe interfață, maximum 60 de eșantioane per container |
+| GET | `/api/v1/alerts` | Alerte active și maximum 100 de evenimente recente |
 
 Acțiunile sunt sincrone: termen de 60 s pentru laborator și 10 s pentru un dispozitiv, cu imaginile construite anterior. Un timeout nu garantează anularea operației Docker; se recitește starea înainte de următoarea modificare. Nu se returnează `202` fără urmărirea operației.
 
@@ -604,7 +604,7 @@ Vite ascultă pe loopback și redirecționează `/api` către FastAPI; browserul
 
 **Stack:** Docker Stats API prin SDK, Python, Chart.js; browserul citește API-ul prin polling la 5 s.
 
-Un singur colector backend rulează la 5 s, independent de numărul de ferestre de browser. Se păstrează maximum 60 de eșantioane per container și maximum 100 de alerte/evenimente, în memorie.
+Un singur colector backend rulează la 5 s, independent de numărul de ferestre de browser. Se păstrează maximum 60 de eșantioane per container și maximum 100 de evenimente, în memorie. Contractul pentru integrarea React este în [README.md](README.md#monitorizare-și-alerte).
 
 Docker Stats furnizează contoarele RX/TX per interfață. Ratele se calculează folosind timpul efectiv dintre probe:
 

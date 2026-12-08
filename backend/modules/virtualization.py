@@ -1,7 +1,7 @@
 import json
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from threading import Lock
+from threading import Condition
 from time import monotonic
 
 import docker
@@ -45,7 +45,7 @@ def operation_timeout() -> ApiError:
 
 
 class DockerSession:
-    def __init__(self, seconds: int):
+    def __init__(self, seconds: float):
         self.deadline = monotonic() + seconds
         # The local Engine supports this API, and construction does not contact the daemon.
         self.client = docker.DockerClient(base_url=SOCKET, version="1.44", timeout=seconds)
@@ -111,7 +111,7 @@ class DockerSession:
 
 
 @contextmanager
-def docker_session(seconds: int):
+def docker_session(seconds: float):
     session = DockerSession(seconds)
     try:
         yield session
@@ -131,9 +131,12 @@ def docker_session(seconds: int):
 
 class Lab:
     def __init__(self):
-        self.lock = Lock()
+        self.lock = Condition()
         self.changing = False
+        self.revision = 0
+        self.reset_revision = 0
         self.active_sources: set[str] = set()
+        self.background_sources: set[str] = set()
         self.last_ping: dict[str, tuple[str, str]] = {}
 
     def topology(self) -> Topology:
@@ -154,10 +157,15 @@ class Lab:
     @contextmanager
     def mutation(self):
         with self.lock:
-            if self.changing or self.active_sources:
+            if self.changing or self.active_sources - self.background_sources:
                 raise ApiError(409, "LAB_BUSY", "O operațiune NetLab este deja în curs.")
             self.changing = True
+            self.revision += 1
         try:
+            with self.lock:
+                # A pending mutation prevents new probes and lets the current 1 s background probe finish.
+                if not self.lock.wait_for(lambda: not self.background_sources, timeout=1.5):
+                    raise ApiError(409, "LAB_BUSY", "Sonda de monitorizare este încă în curs.")
             yield
         finally:
             with self.lock:
@@ -165,16 +173,21 @@ class Lab:
                 self.changing = False
 
     @contextmanager
-    def probe(self, source_id: str):
+    def probe(self, source_id: str, *, background: bool = False):
         with self.lock:
             if self.changing or source_id in self.active_sources:
                 raise ApiError(409, "LAB_BUSY", "Sursa este ocupată sau laboratorul este în curs de modificare.", source_id)
             self.active_sources.add(source_id)
+            if background:
+                self.background_sources.add(source_id)
         try:
             yield
         finally:
             with self.lock:
                 self.active_sources.remove(source_id)
+                if background:
+                    self.background_sources.remove(source_id)
+                    self.lock.notify_all()
 
     def record_ping(self, target_id: str, reachable: bool, observed_at: str) -> None:
         with self.lock:
@@ -213,6 +226,9 @@ class Lab:
                 session.compose("stop", "--timeout", "8")
             else:
                 session.compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "30")
+            if action == "reset":
+                with self.lock:
+                    self.reset_revision += 1
         return {"action": action, "status": "stopped" if action == "stop" else "running"}
 
     def change_device(self, device_id: str, action: str) -> dict:

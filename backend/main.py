@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -9,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .modules.diagnostics import PingRequest, TracerouteRequest, run_probe
+from .modules.monitoring import Monitoring
 from .modules.virtualization import ApiError, Lab
 
 LOCAL_HOST = re.compile(r"(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?", re.IGNORECASE)
@@ -29,6 +31,7 @@ def error_response(error: ApiError) -> JSONResponse:
 
 def create_app(lab: Lab | None = None) -> FastAPI:
     lab = lab if lab is not None else Lab()
+    monitoring = Monitoring(lab)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -36,9 +39,15 @@ def create_app(lab: Lab | None = None) -> FastAPI:
             await run_in_threadpool(lab.health)
         except ApiError as exc:
             logger.warning("NetLab: %s", exc)
-        yield
+        stopped = asyncio.Event()
+        collector = asyncio.create_task(monitoring.run(stopped))
+        try:
+            yield
+        finally:
+            stopped.set()
+            await collector
 
-    app = FastAPI(title="NetLab", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="NetLab", version="0.5.0", lifespan=lifespan)
     routes = APIRouter(prefix="/api/v1")
 
     @app.middleware("http")
@@ -74,7 +83,15 @@ def create_app(lab: Lab | None = None) -> FastAPI:
 
     @routes.get("/devices")
     def devices():
-        return lab.devices()
+        return monitoring.update_devices(lab.devices())
+
+    @routes.get("/monitoring")
+    def metrics():
+        return monitoring.metrics()
+
+    @routes.get("/alerts")
+    def alerts():
+        return monitoring.alerts()
 
     @routes.get("/devices/{device_id}/config")
     def device_config(device_id: str):

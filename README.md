@@ -61,7 +61,23 @@ curl --fail --json '{"source_id":"pc1","target_id":"srv1","target_ip":"192.168.2
   http://127.0.0.1:8000/api/v1/diagnostics/ping
 ```
 
-Ping acceptă 1–4 probe, iar Traceroute acceptă 1–8 hop-uri. Rezultatele de accesibilitate provin din probele Ping manuale. Monitorizarea periodică și alertele fac parte din etapa 5.
+Ping acceptă 1–4 probe, iar Traceroute acceptă 1–8 hop-uri.
+
+## Monitorizare și alerte
+
+Backendul rulează un colector la fiecare 5 secunde. Pornește Uvicorn cu un singur proces pentru a folosi același istoric în memorie. Interfața poate citi cele două endpointuri la intervalul indicat de `interval_seconds`.
+
+```bash
+curl --fail http://127.0.0.1:8000/api/v1/monitoring
+curl --fail http://127.0.0.1:8000/api/v1/alerts
+```
+
+- `/monitoring` returnează `devices`, cu maximum 60 de eșantioane per container. Fiecare eșantion are `observed_at` și o listă `interfaces`. Pe interfață, `rx_bytes` și `tx_bytes` sunt contoare, iar `rx_bytes_per_second` și `tx_bytes_per_second` sunt rate în B/s. Folosește `stats_available` pentru disponibilitatea măsurătorilor curente și tratează `null` ca lipsă de rată.
+- `/alerts` include alertele deschise în `active` și ultimele 100 de evenimente în `events`, în ordine cronologică. `CONTAINER_STOPPED` semnalează un container oprit. `UNREACHABLE` apare după două probe ICMP eșuate și se închide după o probă reușită.
+- `/devices` afișează separat starea containerului și accesibilitatea. PC1 testează PC2, interfața R1 din LAN A și SRV1. Cu PC1 oprit, accesibilitatea lor devine `unknown`.
+- Când Docker nu răspunde, `available` devine `false`. Istoricul rămâne disponibil pentru afișare, iar valorile curente se marchează ca indisponibile. Repornirea backendului și resetarea laboratorului golesc istoricul.
+
+Graficele Chart.js și afișarea alertelor se adaugă în interfața React.
 
 ## Testare
 
