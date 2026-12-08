@@ -43,9 +43,30 @@ Docker descarcă imaginile oficiale de bază și pachetele Alpine la build. Veri
 
 `validate` compară manifestul cu Compose înainte de pornire. `inspect` citește configurația IPv4 din containerele pornite și afișează un raport JSON cu adresele, prefixele, rutele și diferențele. Codul de ieșire este 1 la erori sau diferențe. De exemplu, poți verifica un manifest de probă cu `.venv/bin/python -m backend.configure --manifest cale.json validate`.
 
+## API local
+
+După construirea imaginilor, pornește FastAPI din Ubuntu WSL2.
+
+```bash
+.venv/bin/python -m pip install -r backend/requirements.txt
+.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Documentația interactivă este disponibilă local la [OpenAPI](http://127.0.0.1:8000/docs). API-ul folosește socketul Docker Desktop din Ubuntu și validează manifestul înainte de pornire și resetare. Rutele de control folosesc proiectul Compose `netlab` și dispozitivele declarate în manifest.
+
+```bash
+curl --fail http://127.0.0.1:8000/api/v1/health
+curl --fail http://127.0.0.1:8000/api/v1/devices
+curl --fail --json '{"source_id":"pc1","target_id":"srv1","target_ip":"192.168.20.10","count":4}' \
+  http://127.0.0.1:8000/api/v1/diagnostics/ping
+```
+
+Ping acceptă 1–4 probe, iar Traceroute acceptă 1–8 hop-uri. Rezultatele de accesibilitate provin din probele Ping manuale. Monitorizarea periodică și alertele fac parte din etapa 5.
+
 ## Testare
 
 ```bash
+.venv/bin/python -m pip install -r backend/requirements-dev.txt
 .venv/bin/python -m unittest discover -s tests
 bash tests/infrastructure.sh
 ```

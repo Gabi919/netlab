@@ -6,7 +6,7 @@ Repository: [Gabi919/netlab](https://github.com/Gabi919/netlab).
 
 Acest ghid reunește pașii discutați pentru pregătirea mediului, crearea laboratorului Docker și implementarea aplicației. Este destinat persoanei care preia dezvoltarea. Specificația completă, contractele și criteriile de acceptare se găsesc în [docs.md](docs.md).
 
-**Stadiu:** infrastructura Docker este implementată și verificată pe Windows cu Ubuntu WSL2. Ghidul de pornire este în [README.md](README.md). Validarea configurației este disponibilă în terminal. API-ul, interfața și monitorizarea urmează în etapele 3–6.
+**Stadiu:** infrastructura Docker este implementată și verificată pe Windows cu Ubuntu WSL2. Ghidul de pornire este în [README.md](README.md). Validarea configurației este disponibilă în terminal, iar API-ul local oferă control și diagnosticare. Interfața și monitorizarea urmează în etapele 4–6.
 
 ## 1. Scopul și limitele primei versiuni
 
@@ -514,7 +514,9 @@ Validările includ:
 
 ## 8. Etapa 3 — backend și diagnosticare
 
-**Stack:** Python, FastAPI, Uvicorn, Pydantic și Docker SDK pentru Python. Pachetele Python relevante sunt `fastapi`, `uvicorn`, `pydantic`, `docker`; `pytest` și `httpx` sunt pentru testare. Versiunile se fixează în fișierele proiectului la implementare, într-un mediu virtual Ubuntu.
+**Stack:** Python, FastAPI, Uvicorn, Pydantic și Docker SDK pentru Python. Versiunile sunt în `backend/requirements.txt`. Testele API folosesc `unittest` și HTTPX din `backend/requirements-dev.txt`.
+
+Pornirea pe `127.0.0.1:8000` și exemplele de utilizare sunt în [README.md](README.md). Starea de accesibilitate se actualizează după probele Ping manuale și revine la `unknown` după acțiunile de control. Colectarea periodică este planificată în etapa 5.
 
 Structura propusă:
 
@@ -552,8 +554,8 @@ Responsabilități:
 | POST | `/api/v1/devices/{id}/stop` | Oprirea dispozitivului |
 | POST | `/api/v1/diagnostics/ping` | Ping real din containerul sursă |
 | POST | `/api/v1/diagnostics/traceroute` | Traceroute real din containerul sursă |
-| GET | `/api/v1/monitoring` | Eșantioane de monitorizare |
-| GET | `/api/v1/alerts` | Alerte și evenimente recente |
+| GET | `/api/v1/monitoring` | Eșantioane de monitorizare, planificate pentru etapa 5 |
+| GET | `/api/v1/alerts` | Alerte și evenimente recente, planificate pentru etapa 5 |
 
 Acțiunile sunt sincrone: termen de 60 s pentru laborator și 10 s pentru un dispozitiv, cu imaginile construite anterior. Un timeout nu garantează anularea operației Docker; se recitește starea înainte de următoarea modificare. Nu se returnează `202` fără urmărirea operației.
 
@@ -681,7 +683,7 @@ MVP-ul este pentru utilizare locală pe un calculator de încredere. Autentifica
 3. Verifică subrețelele Docker, Windows și VPN ale propriului calculator.
 4. Pornește infrastructura Docker din secțiunea 5 și rulează `bash tests/infrastructure.sh`.
 5. Demonstrează dependența comunicației de R1 și recuperarea la repornire.
-6. Verifică manifestul și configurația din containere. Continuă cu API-ul, interfața și monitorizarea, în această ordine.
+6. Verifică manifestul și pornește API-ul local. Continuă cu interfața și monitorizarea.
 7. Rulează T01–T10 și consemnează rezultatele reale, versiunile și abaterile.
 
 ## 14. Referințe

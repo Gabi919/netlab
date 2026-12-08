@@ -20,7 +20,11 @@ COMPOSE = (
 )
 
 
-def run_docker(*args: str, timeout: int = 15) -> str:
+class DockerCommandTimeout(ConfigurationError):
+    pass
+
+
+def run_docker(*args: str, timeout: float = 15) -> str:
     try:
         result = subprocess.run(
             args, cwd=PROJECT_ROOT, capture_output=True, encoding="utf-8",
@@ -29,7 +33,7 @@ def run_docker(*args: str, timeout: int = 15) -> str:
     except FileNotFoundError as exc:
         raise ConfigurationError("Comanda docker nu este disponibilă în acest terminal.") from exc
     except subprocess.TimeoutExpired as exc:
-        raise ConfigurationError(f"Comanda Docker a depășit limita de {timeout} de secunde.") from exc
+        raise DockerCommandTimeout(f"Comanda Docker a depășit limita de {timeout:g} de secunde.") from exc
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or exc.stdout or f"cod {exc.returncode}").strip()
         raise ConfigurationError(f"Comanda Docker a eșuat: {detail}") from exc
@@ -87,10 +91,15 @@ def validate_compose(topology: Topology, config: dict[str, Any]) -> None:
             raise ConfigurationError(f"{node.id}: NETLAB_GATEWAY din Compose nu corespunde manifestului.")
 
 
-def validate_configuration(path: Path = MANIFEST_PATH) -> Topology:
-    topology = load_topology(path)
+def read_compose_configuration(topology: Topology) -> dict[str, Any]:
     config = docker_json(*COMPOSE, "config", "--format", "json")
     validate_compose(topology, config)
+    return config
+
+
+def validate_configuration(path: Path = MANIFEST_PATH) -> Topology:
+    topology = load_topology(path)
+    read_compose_configuration(topology)
     return topology
 
 
@@ -109,6 +118,47 @@ def inspect_device(topology: Topology, node: Node) -> dict[str, Any]:
     links = docker_json("docker", "exec", container_id, "ip", "-j", "address", "show")
     routes = docker_json("docker", "exec", container_id, "ip", "-j", "-4", "route", "show", "table", "main")
 
+
+    forwarding = None
+    if node.type == "router":
+        forwarding = run_docker(
+            "docker", "exec", container_id, "cat", "/proc/sys/net/ipv4/ip_forward"
+        ).strip() == "1"
+    return compare_device_configuration(topology, node, networks, links, routes, forwarding)
+
+
+def expected_device_configuration(topology: Topology, node: Node) -> dict[str, Any]:
+    docker_names = {subnet.id: subnet.docker_network for subnet in topology.subnets}
+    expected_interfaces = [
+        {"network": docker_names[interface.network], "address": str(interface.address)}
+        for interface in node.interfaces
+    ]
+    expected_routes = [
+        {"network": docker_names[interface.network], "destination": str(interface.address.network), "gateway": None}
+        for interface in node.interfaces
+    ]
+    for interface in node.interfaces:
+        if interface.gateway is not None:
+            expected_routes.append({
+                "network": docker_names[interface.network],
+                "destination": "default",
+                "gateway": str(interface.gateway),
+            })
+
+    expected = {"interfaces": expected_interfaces, "routes": expected_routes}
+    if node.type == "router":
+        expected["ipv4_forwarding"] = True
+    return expected
+
+
+def compare_device_configuration(
+    topology: Topology,
+    node: Node,
+    networks: dict,
+    links: list,
+    routes: list,
+    forwarding: bool | None,
+) -> dict[str, Any]:
     name_by_mac = {data["MacAddress"]: name for name, data in networks.items() if data.get("MacAddress")}
     network_by_device = {link["ifname"]: name_by_mac.get(link.get("address")) for link in links}
     observed_interfaces = [
@@ -130,24 +180,9 @@ def inspect_device(topology: Topology, node: Node) -> dict[str, Any]:
         }
         for route in routes
     ]
-    docker_names = {subnet.id: subnet.docker_network for subnet in topology.subnets}
-    expected_interfaces = [
-        {"network": docker_names[interface.network], "address": str(interface.address)}
-        for interface in node.interfaces
-    ]
-    expected_routes = [
-        {"network": docker_names[interface.network], "destination": str(interface.address.network), "gateway": None}
-        for interface in node.interfaces
-    ]
-    for interface in node.interfaces:
-        if interface.gateway is not None:
-            expected_routes.append({
-                "network": docker_names[interface.network],
-                "destination": "default",
-                "gateway": str(interface.gateway),
-            })
-
-    expected = {"interfaces": expected_interfaces, "routes": expected_routes}
+    expected = expected_device_configuration(topology, node)
+    expected_interfaces = expected["interfaces"]
+    expected_routes = expected["routes"]
     observed = {"interfaces": observed_interfaces, "routes": observed_routes}
     differences = []
     if set(networks) != {interface["network"] for interface in expected_interfaces}:
@@ -161,10 +196,7 @@ def inspect_device(topology: Topology, node: Node) -> dict[str, Any]:
     ):
         differences.append("Rutele IPv4 din tabela principală diferă.")
     if node.type == "router":
-        expected["ipv4_forwarding"] = True
-        observed["ipv4_forwarding"] = run_docker(
-            "docker", "exec", container_id, "cat", "/proc/sys/net/ipv4/ip_forward"
-        ).strip() == "1"
+        observed["ipv4_forwarding"] = forwarding
         if not observed["ipv4_forwarding"]:
             differences.append("Forwarding-ul IPv4 este oprit.")
 
