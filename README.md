@@ -79,6 +79,30 @@ curl --fail http://127.0.0.1:8000/api/v1/alerts
 
 Graficele Chart.js și afișarea alertelor se adaugă în interfața React.
 
+## Interfața web
+
+Stack: React 19, TypeScript, Vite 7, React Flow (`@xyflow/react`) și Chart.js. Dependențele sunt fixate în `frontend/package.json` și `frontend/package-lock.json`. Ai nevoie de Node.js LTS (verificat cu Node 24).
+
+Cu API-ul pornit pe `127.0.0.1:8000`, într-un al doilea terminal Ubuntu:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Deschide [http://127.0.0.1:5173](http://127.0.0.1:5173) în browserul Windows. Vite ascultă doar pe loopback și redirecționează `/api` către FastAPI, deci browserul folosește aceeași origine și nu este nevoie de CORS. `npm run build` verifică tipurile și produce `frontend/dist/`.
+
+Pagina unică conține:
+
+- **Topologia** (React Flow): cele 6 noduri și 5 legături, cu IP-urile fiecărui dispozitiv, starea containerului și zonele LAN A / LAN B. Switch-urile sunt desenate cu contur întrerupt, fiind bridge-uri Docker.
+- **Pornire / oprire / resetare** pentru laborator; resetarea cere confirmare, deoarece istoricul temporar se pierde.
+- **Detaliile nodului selectat**: IP-urile și gateway-ul din manifest, configurația observată în container (`/devices/{id}/config`), diferențele față de manifest și start/stop individual.
+- **Diagnosticarea**: sursa și destinația sunt limitate la containerele din manifest; IP-ul destinației este ales din aceeași subrețea cu sursa când există. Rezultatele Ping/Traceroute sunt cele reale, cu ieșirea brută la cerere.
+- **Animațiile de trafic**: cât timp API-ul rulează testul, pachetele-cerere (albastre) pleacă pe traseul din manifest și se opresc cu ✕ la primul dispozitiv oprit. După răspuns, Ping-ul animă câte un pachet verde pentru fiecare răspuns primit, iar Traceroute animă fiecare hop real (TTL expirat în chihlimbariu, destinația în verde, hop-ul fără răspuns în roșu). Animațiile ilustrează rezultatul primit de la API; ele nu înlocuiesc măsurătorile.
+- **Monitorizarea și alertele**: graficul RX/TX (Chart.js) pentru containerul ales, valorile curente, alertele active și evenimentele recente citesc `GET /api/v1/monitoring` și `GET /api/v1/alerts` la 5 s. Rata unui container este suma ratelor interfețelor sale; dacă o interfață nu are rată (prima probă, resetarea contoarelor, container oprit), punctul rămâne gol în grafic, nu zero. Pentru R1 se afișează și ratele pe `eth0`/`eth1`. Valorile curente apar doar când `available` și `stats_available` sunt `true`.
+- **Probele manuale și colectorul**: colectorul de monitorizare trimite periodic probe din PC1. Un Ping/Traceroute manual din PC1 care se suprapune primește `409 LAB_BUSY`; interfața reîncearcă automat de până la 3 ori, la 1,2 s.
+
 ## Testare
 
 ```bash
